@@ -44,6 +44,7 @@ import java.io.File;
 public class UploadPluginFileMojo extends AbstractUpmMojo {
 
     private static final String REST_PATH_PLUGINS = "/rest/plugins/1.0";
+    private static final String REST_PATH_ZDU_STATE = "/rest/api/2/cluster/zdu/state";
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
@@ -65,6 +66,9 @@ public class UploadPluginFileMojo extends AbstractUpmMojo {
     public void execute() throws MojoExecutionException {
         validateAuthConfiguration();
         try (CloseableHttpClient httpClient = createHttpClient()) {
+            getLog().info("Checking cluster upgrade state ...");
+            verifyClusterStable(httpClient);
+
             getLog().info("Retrieving UPM token ...");
             String token = getUpmToken(httpClient);
             getLog().info("UPM token: " + token);
@@ -83,6 +87,24 @@ public class UploadPluginFileMojo extends AbstractUpmMojo {
         }
     }
 
+
+    /**
+     * Installing plugins while Jira DC is in zero-downtime upgrade mode corrupts UPM state,
+     * so refuse to deploy unless the cluster is STABLE.
+     */
+    private void verifyClusterStable(CloseableHttpClient httpClient) throws Exception {
+        HttpGet request = new HttpGet(baseUrl.toString() + REST_PATH_ZDU_STATE);
+        request.setHeader(getAuthHeader());
+        try (CloseableHttpResponse response = httpClient.execute(request)) {
+            String state = parseResponseAsJsonObject(response).getAsJsonPrimitive("state").getAsString();
+            if (!"STABLE".equals(state)) {
+                throw new MojoExecutionException(
+                        "Cluster is not in STABLE state (current state: " + state + "). "
+                                + "Refusing to install plugin during upgrade mode.");
+            }
+            getLog().info("Cluster state: " + state);
+        }
+    }
 
     private String getUpmToken(CloseableHttpClient httpClient) throws Exception {
         String url = baseUrl.toString() + REST_PATH_PLUGINS + "/?os_authType=basic";
@@ -133,7 +155,7 @@ public class UploadPluginFileMojo extends AbstractUpmMojo {
                         installedVersion));
             }
         } catch (Exception e) {
-            return new Result.Failure("Failed to fetch plugin metadata from the platform. Ensure Confluence is reachable and try again.", e);
+            return new Result.Failure("Failed to fetch plugin metadata from the platform. Ensure the instance is reachable and try again.", e);
         }
         return new Result.Success();
     }
