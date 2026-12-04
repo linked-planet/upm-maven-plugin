@@ -41,6 +41,12 @@ mvn upm:uploadPluginFile -DpluginKey="my-plugin" -DpluginFile="my-plugin-1.0.0.j
 ```
 Plugin file path is either absolute or relative to `pom.xml` directory.
 
+Before uploading, the cluster upgrade state (`/rest/api/2/cluster/zdu/state`) is checked.
+The upload is aborted unless the state is `STABLE`, since installing plugins while Jira
+Data Center is in upgrade mode can corrupt UPM state. If the state cannot be retrieved,
+the upload is aborted as well. This requires a Jira Data Center instance and a user
+with system administrator permissions.
+
 ### Optional parameters
 
 | Parameter | Default value | Purpose |
