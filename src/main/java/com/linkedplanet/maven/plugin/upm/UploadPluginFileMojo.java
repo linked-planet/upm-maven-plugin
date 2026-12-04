@@ -155,7 +155,7 @@ public class UploadPluginFileMojo extends AbstractUpmMojo {
                         installedVersion));
             }
         } catch (Exception e) {
-            return new Result.Failure("Failed to fetch plugin metadata from the platform. Ensure Confluence is reachable and try again.", e);
+            return new Result.Failure("Failed to fetch plugin metadata from the platform. Ensure the instance is reachable and try again.", e);
         }
         return new Result.Success();
     }
